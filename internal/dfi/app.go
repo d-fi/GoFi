@@ -21,7 +21,7 @@ import (
 	"github.com/d-fi/GoFi/utils"
 )
 
-const Version = "2.3.5-go"
+const Version = "2.3.6-go"
 
 type options struct {
 	quality         string

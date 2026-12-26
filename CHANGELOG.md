@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.3.6 - 2026-12-26
 
-This release makes metadata enrichment resilient against Deezer edge blocks so that a blocked metadata call no longer discards a successfully downloaded track.
+This release makes metadata enrichment resilient against Deezer edge blocks so a blocked metadata call no longer discards a downloaded track, and updates Go module dependencies with a Go 1.26 requirement.
 
 ### Changed
 

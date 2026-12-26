@@ -6,6 +6,7 @@ This release makes metadata enrichment resilient against Deezer edge blocks so t
 
 ### Changed
 
+- Updated Go module dependencies including `golang.org/x/crypto`, `golang.org/x/text`, `golang.org/x/net`, and `golang.org/x/sys`, and raised the Go directive to 1.26.0.
 - Public Deezer API lookups (ISRC, album info) now use a dedicated clean HTTP client without the legacy mobile gateway query params, session id, or mobile user agent.
 - Requests that Deezer's edge answers with 403, 429, 5xx, or a transport error are now retried with backoff on both the gateway and public API clients.
 - Lyrics and album info failures during tagging are logged as warnings instead of errors, since they no longer fail the download.

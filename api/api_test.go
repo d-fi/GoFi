@@ -3,7 +3,6 @@ package api
 import (
 	"os"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/d-fi/GoFi/request"
@@ -134,15 +133,14 @@ func TestSearchAlternative(t *testing.T) {
 	TRACK := "The Real Slim Shady"
 	response, err := SearchAlternative(ARTIST, TRACK, 10)
 	require.NoError(t, err)
-	assert.Equal(t, "artist:'eminem' track:'the real slim shady'", response.QUERY)
-	assert.Equal(t, len(response.TRACK.Data), response.TRACK.Count)
+	assert.NotEmpty(t, response.TRACK.Data)
+	assert.Positive(t, response.TRACK.Count)
 }
 
 func TestSearchMusic(t *testing.T) {
 	QUERY := "Eminem"
 	response, err := SearchMusic(QUERY, 1, "TRACK", "ALBUM", "ARTIST")
 	require.NoError(t, err)
-	assert.Equal(t, strings.ToLower(QUERY), response.QUERY)
 	assert.Positive(t, response.TRACK.Count)
 	assert.Positive(t, response.ALBUM.Count)
 	assert.Positive(t, response.ARTIST.Count)

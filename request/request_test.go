@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/go-resty/resty/v2"
 	"github.com/hashicorp/golang-lru/v2/expirable"
@@ -48,10 +49,12 @@ func TestRequestGetCacheKeyIncludesParams(t *testing.T) {
 
 func TestRequestPublicApiDoesNotCacheHTTPError(t *testing.T) {
 	previousClient := Client
+	previousPublicClient := PublicClient
 	previousCache := cache
 	previousPublicApiBaseURL := publicAPIBaseURL
 	t.Cleanup(func() {
 		Client = previousClient
+		PublicClient = previousPublicClient
 		cache = previousCache
 		publicAPIBaseURL = previousPublicApiBaseURL
 	})
@@ -70,6 +73,7 @@ func TestRequestPublicApiDoesNotCacheHTTPError(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	Client = resty.New()
+	PublicClient = resty.New()
 	cache = expirable.NewLRU[string, []byte](cacheSize, nil, cacheTTL)
 	publicAPIBaseURL = server.URL
 
@@ -81,6 +85,83 @@ func TestRequestPublicApiDoesNotCacheHTTPError(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"id":1}`, string(body))
 	assert.Equal(t, 2, requests)
+}
+
+func TestRequestPublicApiRetriesTransient403(t *testing.T) {
+	previousPublicClient := PublicClient
+	previousCache := cache
+	previousPublicApiBaseURL := publicAPIBaseURL
+	t.Cleanup(func() {
+		PublicClient = previousPublicClient
+		cache = previousCache
+		publicAPIBaseURL = previousPublicApiBaseURL
+	})
+
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		if requests == 1 {
+			http.Error(w, "blocked", http.StatusForbidden)
+			return
+		}
+		_, err := fmt.Fprint(w, `{"id":1}`)
+		assert.NoError(t, err)
+	}))
+	t.Cleanup(server.Close)
+
+	PublicClient = resty.New().
+		SetRetryCount(2).
+		SetRetryWaitTime(time.Millisecond).
+		SetRetryMaxWaitTime(10 * time.Millisecond).
+		AddRetryCondition(RetryOnTransientFailure)
+	cache = expirable.NewLRU[string, []byte](cacheSize, nil, cacheTTL)
+	publicAPIBaseURL = server.URL
+
+	body, err := RequestPublicApi("/album/1")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"id":1}`, string(body))
+	assert.Equal(t, 2, requests)
+}
+
+func TestRequestFallsBackToWebGatewayOnHTML(t *testing.T) {
+	previousClient := Client
+	previousCache := cache
+	t.Cleanup(func() {
+		Client = previousClient
+		cache = previousCache
+	})
+
+	legacyRequests := 0
+	legacy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		legacyRequests++
+		_, err := fmt.Fprint(w, "<html>blocked by edge</html>")
+		assert.NoError(t, err)
+	}))
+	t.Cleanup(legacy.Close)
+
+	webRequests := 0
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		webRequests++
+		assert.Equal(t, "/ajax/gw-light.php", r.URL.Path)
+		assert.Equal(t, "song.getLyrics", r.URL.Query().Get("method"))
+		_, err := fmt.Fprint(w, `{"error":[],"results":{"lyrics":"ok"}}`)
+		assert.NoError(t, err)
+	}))
+	t.Cleanup(web.Close)
+
+	Client = resty.New().SetBaseURL(legacy.URL)
+	// Point the web gateway fallback host at the test server.
+	originalWebGateway := webGatewayURL
+	webGatewayURL = web.URL + "/ajax/gw-light.php"
+	t.Cleanup(func() { webGatewayURL = originalWebGateway })
+
+	cache = expirable.NewLRU[string, []byte](cacheSize, nil, cacheTTL)
+
+	results, err := Request(map[string]any{"sng_id": "3135556"}, "song.getLyrics")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"lyrics":"ok"}`, string(results))
+	assert.Equal(t, 1, legacyRequests)
+	assert.Equal(t, 1, webRequests)
 }
 
 func TestEncodeQueryParamsIsStable(t *testing.T) {

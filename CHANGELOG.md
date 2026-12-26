@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+This release makes metadata enrichment resilient against Deezer edge blocks so that a blocked metadata call no longer discards a successfully downloaded track.
+
+### Changed
+
+- Public Deezer API lookups (ISRC, album info) now use a dedicated clean HTTP client without the legacy mobile gateway query params, session id, or mobile user agent.
+- Requests that Deezer's edge answers with 403, 429, 5xx, or a transport error are now retried with backoff on both the gateway and public API clients.
+- Lyrics and album info failures during tagging are logged as warnings instead of errors, since they no longer fail the download.
+
+### Fixed
+
+- Fixed downloaded tracks being discarded when the Deezer public album info call failed (for example with `403 Forbidden` on region-restricted releases or when the edge served a block page). Tagging now falls back to track and playlist metadata and saves the file.
+- Fixed cryptic `invalid character '<'` errors when Deezer's edge returns an HTML block or challenge page. Gateway calls now retry once through `www.deezer.com/ajax/gw-light.php`, and HTML responses surface a clear "request may be blocked" error.
+
 ## 2.3.5 - 2026-09-01
 
 This release fixes album metadata decoding for releases without contributor information and updates dependencies and tooling.

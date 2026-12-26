@@ -31,7 +31,7 @@ func GetAlbumInfoPublicApi(albID string) (types.AlbumTypePublicApi, error) {
 	logger.Debug("Requesting album info from public API for ID: %s", albID)
 	data, err := request.RequestPublicApi("/album/" + albID)
 	if err != nil {
-		logger.Error("Failed to fetch album info: %v", err)
+		logger.Debug("Failed to fetch album info: %v", err)
 		return result, err
 	}
 	err = json.Unmarshal(data, &result)
@@ -63,7 +63,7 @@ func GetLyrics(sngID string) (types.LyricsType, error) {
 	logger.Debug("Requesting lyrics for track ID: %s", sngID)
 	data, err := request.Request(map[string]any{"sng_id": sngID}, "song.getLyrics")
 	if err != nil {
-		logger.Error("Failed to fetch lyrics: %v", err)
+		logger.Debug("Failed to fetch lyrics: %v", err)
 		return result, err
 	}
 	err = json.Unmarshal(data, &result)

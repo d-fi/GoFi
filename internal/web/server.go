@@ -174,6 +174,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("PUT /api/config", s.handleUpdateConfig)
 	s.mux.HandleFunc("POST /api/search-options", s.handleSearchOptions)
 	s.mux.HandleFunc("POST /api/preview", s.handlePreview)
+	s.mux.HandleFunc("GET /api/tracks/{id}/preview-audio", s.handlePreviewAudio)
 	s.mux.HandleFunc("POST /api/downloads", s.handleStartDownload)
 	s.mux.HandleFunc("GET /api/jobs", s.handleJobs)
 	s.mux.HandleFunc("DELETE /api/jobs", s.handleClearJobs)

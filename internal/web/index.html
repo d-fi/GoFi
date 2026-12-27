@@ -24,6 +24,7 @@
       </div>
     </header>
     <div id="toasts" class="toasts" aria-live="polite"></div>
+    <div id="listenStatus" class="visually-hidden" aria-live="polite"></div>
     <main>
       <aside>
         <h2>Session</h2>
@@ -202,6 +203,10 @@
                         aria-label="Select all tracks"
                         disabled
                       />
+                    </th>
+                    <th class="col-listen">
+                      <span class="listen-icon" aria-hidden="true">&#9654;</span
+                      ><span class="listen-text">Pre-listen</span>
                     </th>
                     <th class="col-position" style="width: 54px">#</th>
                     <th>Title</th>

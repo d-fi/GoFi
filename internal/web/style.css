@@ -289,6 +289,44 @@ td.col-select input,
 th.col-select input {
   width: auto;
 }
+th.col-listen {
+  width: 128px;
+}
+th.col-listen .listen-icon {
+  display: none;
+}
+th.col-listen,
+td.col-listen {
+  padding-left: 4px;
+  padding-right: 4px;
+  text-align: center;
+  text-overflow: clip;
+}
+button.listen-btn {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+button.listen-btn.playing {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+button.listen-btn.loading {
+  cursor: progress;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 .tracks {
   max-height: min(460px, 58vh);
   overflow: auto;
@@ -615,5 +653,19 @@ dialog::backdrop {
   }
   .query-row {
     grid-template-columns: 1fr;
+  }
+  th.col-listen {
+    width: 48px;
+  }
+  th.col-listen .listen-icon {
+    display: inline;
+  }
+  .col-listen .listen-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }

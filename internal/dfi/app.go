@@ -215,7 +215,7 @@ func startDownload(ctx context.Context, cfg Config, opts options, rawURL string,
 		return err
 	}
 	if !opts.headless && len(data.Tracks) > 1 {
-		data.Tracks, err = promptTracks(reader, data.Tracks)
+		data.Tracks, err = promptTracks(reader, data.Tracks, newCLITrackPreviewer(cfg.PreviewPlayer))
 		if err != nil {
 			return err
 		}
@@ -374,17 +374,86 @@ func promptChoice(reader *bufio.Reader, message string, count int, describe func
 	return index - 1, nil
 }
 
-func promptTracks(reader *bufio.Reader, tracks []types.TrackType) ([]types.TrackType, error) {
+// trackPreviewer plays and stops pre-listen clips in the track selection.
+type trackPreviewer interface {
+	Play(track types.TrackType) error
+	Stop()
+}
+
+type cliTrackPreviewer struct {
+	player *PreviewPlayer
+}
+
+func newCLITrackPreviewer(customPlayer string) trackPreviewer {
+	return cliTrackPreviewer{player: NewPreviewPlayer(customPlayer)}
+}
+
+func (p cliTrackPreviewer) Play(track types.TrackType) error {
+	url, err := ResolvePreviewURL(track.SNG_ID, track.MEDIA)
+	if err != nil {
+		return err
+	}
+	return p.player.Play(url)
+}
+
+func (p cliTrackPreviewer) Stop() {
+	p.player.Stop()
+}
+
+// parsePreListenCommand recognizes "p" (stop) and "p<number>" / "p <number>" (play).
+func parsePreListenCommand(value string) (index int, ok bool) {
+	rest, found := strings.CutPrefix(strings.ToLower(strings.TrimSpace(value)), "p")
+	if !found {
+		return 0, false
+	}
+	rest = strings.TrimSpace(rest)
+	if rest == "" {
+		return 0, true
+	}
+	index, err := strconv.Atoi(rest)
+	if err != nil {
+		return 0, false
+	}
+	return index, true
+}
+
+func promptTracks(reader *bufio.Reader, tracks []types.TrackType, previewer trackPreviewer) ([]types.TrackType, error) {
 	fmt.Printf("Select songs to download. Total of %d tracks.\n", len(tracks))
 	for i, track := range tracks {
 		fmt.Printf("%d) %s - Artist: %s, Album: %s, Duration: %s\n", i+1, track.SNG_TITLE, track.ART_NAME, track.ALB_TITLE, formatSecondsReadable(AsInt(track.DURATION)))
 	}
-	fmt.Print("Comma separated numbers, ranges, or blank for all: ")
-	value, err := reader.ReadString('\n')
-	if err != nil {
-		return nil, err
+	if previewer != nil {
+		defer previewer.Stop()
+		fmt.Println("Pre-listen: p<number> plays a 30 second preview (e.g. p3), p stops it.")
 	}
-	value = strings.TrimSpace(value)
+	var value string
+	for {
+		fmt.Print("Comma separated numbers, ranges, or blank for all: ")
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return nil, err
+		}
+		value = strings.TrimSpace(line)
+		index, isPreListen := parsePreListenCommand(value)
+		if previewer == nil || !isPreListen {
+			break
+		}
+		if index == 0 {
+			previewer.Stop()
+			fmt.Println(info("Preview stopped."))
+			continue
+		}
+		if index < 1 || index > len(tracks) {
+			fmt.Println(warn(fmt.Sprintf("No track %d. Choose a number between 1 and %d.", index, len(tracks))))
+			continue
+		}
+		track := tracks[index-1]
+		if err := previewer.Play(track); err != nil {
+			fmt.Println(warn(fmt.Sprintf("Unable to pre-listen %d) %s: %s", index, track.SNG_TITLE, err.Error())))
+			continue
+		}
+		fmt.Println(info(fmt.Sprintf("Playing preview %d) %s - %s. Enter p to stop.", index, track.SNG_TITLE, track.ART_NAME)))
+	}
 	if value == "" {
 		return tracks, nil
 	}

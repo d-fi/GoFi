@@ -9,8 +9,11 @@ const state = {
   jobsTimer: null,
   arlCollapsed: null,
   settingsSnapshots: {},
+  listen: { button: null, label: "", token: 0, announced: false },
 };
 const $ = (id) => document.getElementById(id);
+const listenAudio = new Audio();
+listenAudio.preload = "none";
 const settingsSections = {
   downloads: {
     button: "saveDownloadsBtn",
@@ -417,6 +420,7 @@ async function preview() {
 }
 function renderTracks() {
   const body = $("tracksBody");
+  stopListen(false);
   if (!state.tracks.length) {
     body.innerHTML = "";
     $("trackRange").value = "";
@@ -431,7 +435,10 @@ function renderTracks() {
         track.index +
         '" data-row="' +
         (rowIndex + 1) +
+        '" aria-label="' +
+        escapeHTML("Select " + trackLabel(track)) +
         '" checked></td>' +
+        listenCellHTML(track) +
         '<td class="col-position">' +
         (track.position || track.index + 1) +
         "</td>" +
@@ -459,8 +466,132 @@ function renderTracks() {
   body.querySelectorAll("[data-index]").forEach((checkbox) => {
     checkbox.addEventListener("change", () => syncSelectAllTracks());
   });
+  body.querySelectorAll("[data-listen-id]").forEach((button) => {
+    button.addEventListener("click", () => toggleListen(button));
+  });
   syncSelectAllTracks();
 }
+function trackLabel(track) {
+  return track.artist ? track.title + " - " + track.artist : track.title;
+}
+function listenCellHTML(track) {
+  const label = trackLabel(track);
+  return (
+    '<td class="col-listen"><button type="button" class="secondary listen-btn" data-listen-id="' +
+    escapeHTML(track.id) +
+    '" data-listen-label="' +
+    escapeHTML(label) +
+    '" aria-label="' +
+    escapeHTML("Pre-listen " + label) +
+    '">' +
+    listenButtonContent("\u25B6", "Pre-listen") +
+    "</button></td>"
+  );
+}
+function listenButtonContent(icon, text) {
+  return (
+    '<span aria-hidden="true">' +
+    icon +
+    '</span> <span class="listen-text">' +
+    text +
+    "</span>"
+  );
+}
+function setListenButton(button, mode) {
+  const label = button.dataset.listenLabel || "";
+  button.classList.toggle("playing", mode === "playing");
+  button.classList.toggle("loading", mode === "loading");
+  if (mode === "playing") {
+    button.innerHTML = listenButtonContent("\u25A0", "Stop");
+    button.setAttribute("aria-label", "Stop pre-listen " + label);
+  } else if (mode === "loading") {
+    button.innerHTML = listenButtonContent("\u2026", "Loading");
+    button.setAttribute("aria-label", "Loading pre-listen " + label);
+  } else {
+    button.innerHTML = listenButtonContent("\u25B6", "Pre-listen");
+    button.setAttribute("aria-label", "Pre-listen " + label);
+  }
+}
+function announceListen(text) {
+  const region = $("listenStatus");
+  region.textContent = "";
+  window.setTimeout(() => (region.textContent = text), 50);
+}
+function previewAudioURL(id) {
+  return "/api/tracks/" + encodeURIComponent(id) + "/preview-audio";
+}
+function toggleListen(button) {
+  if (state.listen.button === button) {
+    stopListen(true);
+    return;
+  }
+  stopListen(false);
+  const token = state.listen.token;
+  state.listen.button = button;
+  state.listen.label = button.dataset.listenLabel || "";
+  state.listen.announced = false;
+  setListenButton(button, "loading");
+  listenAudio.src = previewAudioURL(button.dataset.listenId);
+  listenAudio.play().catch((err) => listenFailed(token, err));
+}
+function stopListen(announce) {
+  const { button, label } = state.listen;
+  state.listen.token++;
+  state.listen.button = null;
+  state.listen.label = "";
+  if (listenAudio.getAttribute("src")) {
+    listenAudio.pause();
+    listenAudio.removeAttribute("src");
+    listenAudio.load();
+  }
+  if (!button) return;
+  setListenButton(button, "idle");
+  if (announce) announceListen("Pre-listen stopped: " + label);
+}
+async function listenFailed(token, err) {
+  if (token !== state.listen.token || !state.listen.button) return;
+  if (err && err.name === "AbortError") return;
+  const id = state.listen.button.dataset.listenId;
+  const label = state.listen.label;
+  stopListen(false);
+  let message = "Unable to pre-listen " + label + ".";
+  if (err && err.name === "NotAllowedError") {
+    message = "The browser blocked audio playback for " + label + ".";
+  } else {
+    try {
+      const res = await fetch(previewAudioURL(id), {
+        headers: { Range: "bytes=0-0" },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data && data.error) {
+          message = "Unable to pre-listen " + label + ": " + data.error;
+        }
+      } else if (res.body) {
+        res.body.cancel().catch(() => {});
+      }
+    } catch (_) {}
+  }
+  showToast(message, "error");
+}
+listenAudio.addEventListener("playing", () => {
+  if (!state.listen.button) return;
+  setListenButton(state.listen.button, "playing");
+  if (!state.listen.announced) {
+    state.listen.announced = true;
+    announceListen("Playing preview: " + state.listen.label);
+  }
+});
+listenAudio.addEventListener("ended", () => {
+  if (!state.listen.button) return;
+  const label = state.listen.label;
+  stopListen(false);
+  announceListen("Preview finished: " + label);
+});
+listenAudio.addEventListener("error", () => {
+  if (!state.listen.button) return;
+  listenFailed(state.listen.token, listenAudio.error);
+});
 function syncSelectAllTracks(updateRange = true) {
   const selectAll = $("selectAllTracks");
   const downloadBtn = $("downloadSelectedBtn");

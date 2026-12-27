@@ -19,6 +19,7 @@ type Config struct {
 	CoverSize          CoverSizes   `json:"coverSize"`
 	Cover              CoverConfig  `json:"cover"`
 	Cookies            Cookies      `json:"cookies"`
+	PreviewPlayer      string       `json:"previewPlayer,omitempty"`
 	path               string
 	UserConfigLocation string `json:"-"`
 }
@@ -161,6 +162,9 @@ func mergeConfig(cfg *Config, user Config) {
 	}
 	if user.Cookies.ARL != "" {
 		cfg.Cookies.ARL = user.Cookies.ARL
+	}
+	if user.PreviewPlayer != "" {
+		cfg.PreviewPlayer = user.PreviewPlayer
 	}
 }
 

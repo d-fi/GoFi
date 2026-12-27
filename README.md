@@ -65,6 +65,8 @@ d-fi "playlist:Workout"
 d-fi "Harder Better Faster Stronger"
 ```
 
+When a URL or search returns more than one track, d-fi lists them and asks which ones to download. In that list you can pre-listen before choosing: enter `p3` (or `p 3`) to play Deezer's 30 second preview of track 3, and `p` to stop it. Playback uses an external player; d-fi looks for `mpv`, `ffplay`, `cvlc`, `vlc`, and `mpg123`, and falls back to PowerShell on Windows. See [`previewPlayer`](#previewplayer).
+
 Useful flags:
 
 ```text
@@ -107,8 +109,9 @@ The download flow is:
 1. Choose a source type: auto, track, album, artist, or playlist.
 2. Enter a Deezer URL, Spotify URL/URI, or search text.
 3. Preview the resolved tracks.
-4. Select the tracks to download.
-5. Choose quality and start the download.
+4. Optionally pre-listen: the `Pre-listen` button next to each checkbox plays Deezer's 30 second preview clip in the browser. Press it again to stop. Starting another clip stops the current one.
+5. Select the tracks to download.
+6. Choose quality and start the download.
 
 Downloads use the configured `saveLayout`, `trackNumber`, fallback, cover size, and playlist settings. Playlist downloads create `.m3u8` files using `playlist.resolveFullPath`.
 
@@ -276,6 +279,20 @@ Deezer returns JPEG cover bytes, so GoFi keeps the file extension as `.jpg` or `
 ### `cookies.arl`
 
 Saved Deezer ARL cookie. GoFi also supports `DEEZER_ARL`. When both are present, the environment variable takes priority over `cookies.arl`.
+
+### `previewPlayer`
+
+Optional command for pre-listening in the CLI track list. Leave it out to auto-detect `mpv`, `ffplay`, `cvlc`, `vlc`, or `mpg123` (PowerShell on Windows). The preview URL is appended to the command, or inserted where `{url}` is written:
+
+```json
+"previewPlayer": "mpv --no-video --volume=70"
+```
+
+```json
+"previewPlayer": "ffplay -nodisp -autoexit {url}"
+```
+
+The web UI plays previews in the browser and does not use this setting.
 
 ## Library Usage
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Pre-listen in the web UI: a `Pre-listen` button between the checkbox and the track info plays Deezer's 30 second preview clip in the browser. The clip is served through the new `GET /api/tracks/{id}/preview-audio` endpoint, which resolves a fresh, signed preview link on every request.
+- Pre-listen in the CLI track list: `p<number>` plays a preview through an external player, `p` stops it. New optional config key `previewPlayer`.
+- Track checkboxes in the web UI have accessible names (`Select <title> - <artist>`), and pre-listen status changes are announced to screen readers.
+
 ## 2.3.6 - 2026-12-26
 
 This release makes metadata enrichment resilient against Deezer edge blocks so a blocked metadata call no longer discards a downloaded track, and updates Go module dependencies with a Go 1.26 requirement.
